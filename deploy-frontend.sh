@@ -7,7 +7,8 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 TMP="$(mktemp -d)"
 echo "▶ 複製前端靜態檔到暫存…"
 cp "$ROOT/index.html" "$TMP/"
-cp "$ROOT"/egg-*.svg "$TMP/" 2>/dev/null || true
+mkdir -p "$TMP/assets"
+cp "$ROOT"/assets/egg-green.png "$ROOT"/assets/egg-orange.png "$ROOT"/assets/egg-purple.png "$ROOT"/assets/cave-bg.jpg "$TMP/assets/" 2>/dev/null || true
 touch "$TMP/.nojekyll"
 
 echo "▶ 推 gh-pages…"

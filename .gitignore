@@ -9,3 +9,7 @@ __pycache__/
 
 # === 雜物 ===
 .DS_Store
+
+# 原始大圖（僅本機保留，repo 用優化後版本）
+assets/eggs-raw.png
+assets/cave-bg.png

@@ -69,7 +69,7 @@ main{
 #eggs-wrap{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:14px;min-height:50px}
 .egg-unit{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
 .egg-unit:hover .esvg{transform:scale(1.07)}
-.esvg{width:68px;height:82px;transition:transform .2s;filter:drop-shadow(0 4px 14px rgba(0,0,0,.45))}
+.esvg{width:auto;height:96px;object-fit:contain;transition:transform .2s;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
 .egg-tip{font-size:10px;color:var(--grey)}
 .egg-empty{font-size:13px;color:var(--grey);padding:10px 0}
 .egg-legend{display:flex;gap:14px;flex-wrap:wrap}
@@ -96,7 +96,7 @@ main{
 
 /* crack overlay */
 .egg-unit{position:relative}
-.crack-ovl{position:absolute;top:0;left:0;pointer-events:none;width:68px;height:82px}
+.crack-ovl{position:absolute;top:6px;left:50%;transform:translateX(-50%);pointer-events:none;width:48px;height:58px}
 .crack-ovl .c1,.crack-ovl .c2{opacity:0;transition:opacity .2s}
 .crack1 .c1{opacity:1}
 .crack2 .c2{opacity:1}
@@ -252,38 +252,27 @@ main{
 #cave-section h2{font-size:17px;font-weight:800;margin-bottom:12px;color:#e8d5a3}
 #cave-wrap{
   position:relative;
-  width:100%;padding-bottom:56%;
-  background:radial-gradient(ellipse at 50% 0%,#2a1a0a 0%,#120a04 60%,#0a0604 100%);
+  width:100%;padding-bottom:56.875%;   /* 對齊插畫 1600x910 比例 */
   border-radius:20px;
-  border:2px solid rgba(200,140,60,.2);
+  border:2px solid rgba(150,100,50,.32);
   overflow:hidden;
-  box-shadow:inset 0 0 60px rgba(0,0,0,.7),0 0 30px rgba(0,0,0,.5);
+  box-shadow:0 10px 40px rgba(0,0,0,.55);
+  background:#0a0604 url('assets/cave-bg.jpg') center/cover no-repeat;
 }
-/* stone texture lines */
-#cave-wrap::before{
-  content:'';position:absolute;inset:0;
-  background:repeating-linear-gradient(
-    170deg,
-    transparent 0px, transparent 18px,
-    rgba(255,255,255,.018) 18px, rgba(255,255,255,.018) 19px
-  );
-  pointer-events:none;
+/* 飄浮塵粒 */
+#cave-wrap .motes{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+#cave-wrap .mote{
+  position:absolute;width:3px;height:3px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,230,170,.9),rgba(255,210,130,0));
+  animation:moteFloat linear infinite;
 }
-/* stalactites top */
-#cave-wrap::after{
-  content:'';position:absolute;top:-2px;left:0;right:0;height:28%;
-  background:
-    radial-gradient(ellipse 18px 40px at 8% 0%,#1a0f06 90%,transparent 100%),
-    radial-gradient(ellipse 14px 32px at 19% 0%,#1a0f06 90%,transparent 100%),
-    radial-gradient(ellipse 20px 50px at 31% 0%,#1a0f06 90%,transparent 100%),
-    radial-gradient(ellipse 12px 28px at 44% 0%,#1a0f06 90%,transparent 100%),
-    radial-gradient(ellipse 22px 44px at 57% 0%,#1a0f06 90%,transparent 100%),
-    radial-gradient(ellipse 15px 35px at 70% 0%,#1a0f06 90%,transparent 100%),
-    radial-gradient(ellipse 18px 42px at 83% 0%,#1a0f06 90%,transparent 100%),
-    radial-gradient(ellipse 14px 30px at 94% 0%,#1a0f06 90%,transparent 100%);
-  pointer-events:none;z-index:2;
+@keyframes moteFloat{
+  0%{transform:translateY(110%) translateX(0);opacity:0}
+  10%{opacity:.8}
+  90%{opacity:.8}
+  100%{transform:translateY(-10%) translateX(14px);opacity:0}
 }
-.cave-inner{position:absolute;inset:0;z-index:1}
+.cave-inner{position:absolute;inset:0;z-index:3}
 .cave-empty{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   color:rgba(200,150,80,.45);font-size:13px;text-align:center;line-height:1.8;
@@ -298,9 +287,26 @@ main{
 .gem:hover{transform:translate(-50%,-50%) scale(1.25);z-index:10}
 .gem:hover .gem-tip{opacity:1;transform:translate(-50%,-110%) scale(1)}
 .gem-body{
-  display:block;
+  display:block;position:relative;
   clip-path:polygon(50% 0%,100% 38%,82% 100%,18% 100%,0% 38%);
 }
+/* 切面高光：上半部明亮稜面，讓寶石有立體水晶感 */
+.gem-body::before{
+  content:'';position:absolute;inset:0;
+  background:
+    linear-gradient(135deg,rgba(255,255,255,.6) 0%,rgba(255,255,255,.12) 32%,transparent 52%),
+    linear-gradient(220deg,rgba(255,255,255,.28) 0%,transparent 40%);
+  clip-path:inherit;pointer-events:none;
+}
+/* 閃爍亮點 */
+.gem-body::after{
+  content:'';position:absolute;top:16%;left:30%;
+  width:22%;height:22%;border-radius:50%;
+  background:radial-gradient(circle,#fff 0%,rgba(255,255,255,.6) 40%,transparent 70%);
+  pointer-events:none;
+  animation:gemSparkle 2.6s ease-in-out infinite;
+}
+@keyframes gemSparkle{0%,100%{opacity:.45;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 /* sizes */
 .gem.sm .gem-body{width:20px;height:24px}
 .gem.md .gem-body{width:28px;height:34px}
@@ -397,6 +403,7 @@ main{
 <section id="cave-section">
   <h2>💎 Kyle 的寶藏山洞</h2>
   <div id="cave-wrap">
+    <div class="motes" id="cave-motes"></div>
     <div class="cave-inner" id="cave-inner"></div>
   </div>
 </section>
@@ -497,23 +504,28 @@ let modalCloseable=true;
 
 // ── Egg SVG ───────────────────────────────────────────────────────────────────
 function eggSVG(type,big){
-  const col=EGGCOL[type];
-  const w=big?80:68,h=big?96:82;
-  const dp=[[38,42,7],[58,38,5],[68,56,6],[42,68,5],[62,72,6],[30,58,4]];
-  const dots=dp.map(([cx,cy,r])=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" opacity=".85"/>`).join('');
-  return `<svg viewBox="0 0 100 120" width="${w}" height="${h}" class="esvg">
-    <defs><radialGradient id="eg_${type}" cx="40%" cy="30%">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#e5e5e5"/>
-    </radialGradient></defs>
-    <ellipse cx="50" cy="62" rx="40" ry="50" fill="url(#eg_${type})" stroke="#ccc" stroke-width="1"/>
-    ${dots}
-    <ellipse cx="36" cy="38" rx="10" ry="6" fill="rgba(255,255,255,.55)" transform="rotate(-25,36,38)"/>
-  </svg>`;
+  const h=big?112:96;
+  return `<img class="esvg" src="assets/egg-${type}.png" alt="" style="height:${h}px">`;
+}
+
+// ── 山洞飄浮塵粒（只需生成一次）────────────────────────────────────────────────
+function populateMotes(){
+  const el=document.getElementById('cave-motes');
+  if(!el||el.dataset.done)return;
+  let html='';
+  for(let i=0;i<14;i++){
+    const left=Math.round(Math.random()*100);
+    const dur=(7+Math.random()*8).toFixed(1);
+    const delay=(Math.random()*8).toFixed(1);
+    const scale=(0.6+Math.random()*1.2).toFixed(2);
+    html+=`<div class="mote" style="left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;transform:scale(${scale})"></div>`;
+  }
+  el.innerHTML=html;el.dataset.done='1';
 }
 
 // ── Render ────────────────────────────────────────────────────────────────────
 function render(){
+  populateMotes();
   renderEggs();renderPartners();renderCave();
   document.getElementById('cnt').textContent=ST.partners.length;
   document.getElementById('pcnt').textContent=ST.partners.length+' 隻';
@@ -525,14 +537,15 @@ const GEM_EN_COLORS=['en-blue','en-purple','en-cyan'];
 
 // Fixed positions so gems don't jump on re-render (seeded by index)
 function seededPos(i,total){
-  // distribute across a grid-ish layout but with organic scatter
+  // 把賺到的寶石散佈在插畫「下方沙地/通道」開闊處（避開上方岩壁與已畫好的水晶叢）
   const cols=Math.ceil(Math.sqrt(total*1.6));
   const col=i%cols, row=Math.floor(i/cols);
-  const jx=((i*37+col*13)%24)-12; // ±12% jitter
-  const jy=((i*53+row*17)%20)-10;
-  const x=12+col*(76/Math.max(cols-1,1))+jx;
-  const y=25+row*(50/Math.max(Math.ceil(total/cols)-1,1))+jy;
-  return {x:Math.min(Math.max(x,5),95), y:Math.min(Math.max(y,15),85)};
+  const rows=Math.max(Math.ceil(total/cols),1);
+  const jx=((i*37+col*13)%16)-8;  // ±8% jitter
+  const jy=((i*53+row*17)%12)-6;
+  const x=22+col*(56/Math.max(cols-1,1))+jx;          // 22%–78% 水平
+  const y=62+row*(22/Math.max(rows-1,1))+jy;          // 62%–84% 垂直（沙地）
+  return {x:Math.min(Math.max(x,16),84), y:Math.min(Math.max(y,58),86)};
 }
 
 function gemColorClass(lang,i){
