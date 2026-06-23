@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kyle 的寶可夢圖鑑</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg1:#0a0e1a;--bg2:#1a1a2e;--card:#1e2a4a;
+  --white:#fff;--grey:#94a3b8;--gold:#fbbf24;
+  --blue:#3b82f6;--green:#22c55e;--orange:#f97316;--purple:#a855f7;
+}
+body{
+  background:linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 100%);
+  min-height:100vh;color:var(--white);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  overflow-x:hidden;position:relative;
+}
+#stars{position:fixed;inset:0;pointer-events:none;z-index:0}
+.star{position:absolute;background:#fff;border-radius:50%;animation:twinkle 3s infinite}
+@keyframes twinkle{0%,100%{opacity:.15}50%{opacity:.85}}
+
+/* ── Header ── */
+header{
+  position:sticky;top:0;z-index:10;
+  background:rgba(10,14,26,.92);backdrop-filter:blur(14px);
+  border-bottom:1px solid rgba(255,255,255,.07);
+  padding:14px 20px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.hdr-left{display:flex;align-items:center;gap:12px}
+.hdr-left h1{font-size:19px;font-weight:800;letter-spacing:-.3px}
+.hdr-left p{font-size:11px;color:var(--grey);margin-top:2px}
+.hdr-right{text-align:right}
+.hdr-count{font-size:26px;font-weight:800;color:var(--gold);line-height:1}
+.hdr-count span{font-size:15px;font-weight:400;color:var(--grey)}
+.hdr-right p{font-size:11px;color:var(--grey);margin-top:2px}
+
+/* ── Main ── */
+main{
+  position:relative;z-index:1;
+  max-width:900px;margin:0 auto;
+  padding:22px 16px 80px;
+  display:flex;flex-direction:column;gap:28px;
+}
+.card{
+  background:rgba(30,42,74,.75);
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:20px;padding:20px;
+  backdrop-filter:blur(8px);
+}
+.sec-hdr{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:18px;
+}
+.sec-hdr h2{font-size:15px;font-weight:700}
+.sec-badge{font-size:13px;color:var(--grey)}
+.btn-blue{
+  background:var(--blue);color:#fff;border:none;
+  padding:8px 16px;border-radius:20px;
+  font-size:13px;font-weight:600;cursor:pointer;
+  transition:all .2s;
+}
+.btn-blue:hover{background:#2563eb;transform:translateY(-1px)}
+.btn-full{width:100%;padding:13px;border-radius:14px;font-size:15px;font-weight:700}
+
+/* ── Eggs ── */
+#eggs-wrap{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:14px;min-height:50px}
+.egg-unit{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
+.egg-unit:hover .esvg{transform:scale(1.07)}
+.esvg{width:68px;height:82px;transition:transform .2s;filter:drop-shadow(0 4px 14px rgba(0,0,0,.45))}
+.egg-tip{font-size:10px;color:var(--grey)}
+.egg-empty{font-size:13px;color:var(--grey);padding:10px 0}
+.egg-legend{display:flex;gap:14px;flex-wrap:wrap}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--grey)}
+.leg-dot{width:9px;height:9px;border-radius:50%}
+
+/* Egg animations */
+@keyframes eggShake{
+  0%,100%{transform:rotate(0) translateY(0)}
+  10%{transform:rotate(-9deg) translateY(-3px)}
+  25%{transform:rotate(9deg) translateY(-5px)}
+  40%{transform:rotate(-7deg) translateY(-3px)}
+  55%{transform:rotate(7deg) translateY(-4px)}
+  70%{transform:rotate(-4deg) translateY(-1px)}
+  85%{transform:rotate(4deg) translateY(-2px)}
+}
+.shaking .esvg{animation:eggShake .65s ease-in-out 3}
+@keyframes explode{
+  0%{transform:scale(1);opacity:1}
+  50%{transform:scale(1.6);opacity:.6}
+  100%{transform:scale(2.5);opacity:0}
+}
+.exploding .esvg{animation:explode .5s ease-out forwards}
+
+/* crack overlay */
+.egg-unit{position:relative}
+.crack-ovl{position:absolute;top:0;left:0;pointer-events:none;width:68px;height:82px}
+.crack-ovl .c1,.crack-ovl .c2{opacity:0;transition:opacity .2s}
+.crack1 .c1{opacity:1}
+.crack2 .c2{opacity:1}
+@keyframes crackAppear{0%{opacity:0;transform:scale(.8)}100%{opacity:1;transform:scale(1)}}
+.crack1 .c1{animation:crackAppear .2s ease-out forwards}
+.crack2 .c2{animation:crackAppear .2s ease-out forwards}
+
+/* ── Partners ── */
+#poke-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:11px;
+}
+@media(max-width:560px){#poke-grid{grid-template-columns:repeat(2,1fr)}}
+.p-empty{color:var(--grey);font-size:13px;text-align:center;padding:24px 0;grid-column:1/-1}
+
+.pcard{
+  background:var(--card);border-radius:15px;padding:11px;
+  position:relative;overflow:hidden;
+  border:1px solid rgba(255,255,255,.06);
+  transition:all .25s;
+}
+.pcard::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 25%,rgba(255,255,255,.05),transparent 65%);
+  pointer-events:none;
+}
+.pcard:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+
+.pcard.sel{cursor:pointer;animation:goldPulse 1.4s ease-in-out infinite}
+@keyframes goldPulse{
+  0%,100%{border-color:rgba(251,191,36,.4);box-shadow:0 0 6px rgba(251,191,36,.25)}
+  50%{border-color:rgba(251,191,36,1);box-shadow:0 0 18px rgba(251,191,36,.65),0 0 36px rgba(251,191,36,.25)}
+}
+
+.ctop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:7px}
+.cnum{font-size:10px;color:var(--grey);font-weight:600;margin-bottom:3px}
+.slab{font-size:9px;font-weight:700;padding:2px 6px;border-radius:9px}
+.s1{background:#14532d;color:#4ade80}
+.s2{background:#7c4700;color:#fb923c}
+.s3{background:#581c87;color:#c084fc}
+.cstar{color:var(--gold);font-size:12px}
+.img-wrap{display:flex;justify-content:center;position:relative;margin:2px 0 7px}
+.glow{position:absolute;width:55px;height:55px;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-50%);filter:blur(14px);opacity:.32}
+.pimg{width:68px;height:68px;object-fit:contain;position:relative;z-index:1}
+.pname{font-size:13px;font-weight:700;text-align:center;margin-bottom:5px}
+.tbadges{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;margin-bottom:7px}
+.tb{font-size:9px;font-weight:700;padding:2px 7px;border-radius:9px}
+.tgrass{background:#14532d;color:#4ade80}
+.tfire{background:#7c2d12;color:#fb923c}
+.twater{background:#1e3a5f;color:#60a5fa}
+.cbook{font-size:10px;color:var(--grey);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── Modal ── */
+.overlay{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.78);
+  z-index:100;
+  display:flex;align-items:center;justify-content:center;
+  padding:16px;backdrop-filter:blur(5px);
+}
+.overlay.hid{display:none}
+.mbox{
+  background:linear-gradient(135deg,#1e2a4a,#13203a);
+  border:1px solid rgba(255,255,255,.11);
+  border-radius:22px;padding:26px 22px;
+  width:100%;max-width:460px;
+  max-height:88vh;overflow-y:auto;
+  position:relative;
+  box-shadow:0 22px 64px rgba(0,0,0,.65);
+}
+.mtitle{font-size:18px;font-weight:800;text-align:center;margin-bottom:18px}
+.mclose{
+  position:absolute;top:14px;right:14px;
+  background:rgba(255,255,255,.1);border:none;color:#fff;
+  width:27px;height:27px;border-radius:50%;font-size:13px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+
+/* Form */
+.fg{margin-bottom:14px}
+.flabel{font-size:12px;color:var(--grey);margin-bottom:5px;display:block}
+.finput,.fsel{
+  width:100%;background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.11);
+  border-radius:11px;padding:10px 13px;
+  color:#fff;font-size:14px;outline:none;
+  transition:border-color .2s;
+}
+.finput:focus,.fsel:focus{border-color:var(--blue)}
+.fsel option{background:#1e2a4a}
+
+/* Quiz */
+.qprog{text-align:center;font-size:12px;color:var(--grey);margin-bottom:14px}
+.qtext{font-size:15px;font-weight:600;line-height:1.55;margin-bottom:18px}
+.qopts{display:flex;flex-direction:column;gap:9px;margin-bottom:14px}
+.qopt{
+  background:rgba(255,255,255,.06);
+  border:1.5px solid rgba(255,255,255,.1);
+  border-radius:12px;padding:11px 15px;
+  text-align:left;color:#fff;font-size:14px;
+  cursor:pointer;transition:all .2s;
+  display:flex;align-items:center;gap:9px;
+}
+.qopt:hover:not(.done){background:rgba(59,130,246,.14);border-color:var(--blue)}
+.qopt.ok{background:rgba(34,197,94,.14);border-color:var(--green)}
+.qopt.no{background:rgba(239,68,68,.14);border-color:#ef4444}
+.qhint{
+  font-size:12px;color:var(--grey);
+  background:rgba(255,255,255,.04);
+  border-radius:10px;padding:10px 13px;
+  margin-top:8px;line-height:1.5;
+}
+
+/* Reward / hatch modals */
+.center{text-align:center}
+.reward-egg{width:80px;height:96px;margin:18px auto}
+.big-emoji{font-size:38px;margin-bottom:6px}
+.big-title{font-size:22px;font-weight:800;margin-bottom:8px}
+.sub-text{font-size:13px;color:var(--grey);margin-bottom:8px}
+.gold-text{font-size:13px;color:var(--gold);font-weight:600;margin-bottom:18px}
+
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes popIn{
+  0%{transform:scale(0) rotate(-12deg);opacity:0}
+  70%{transform:scale(1.1) rotate(3deg);opacity:1}
+  100%{transform:scale(1) rotate(0);opacity:1}
+}
+.pop{animation:popIn .55s cubic-bezier(.175,.885,.32,1.275)}
+
+/* Evolution */
+.evo-row{display:flex;align-items:center;justify-content:center;gap:14px;margin:14px 0}
+.evo-img{width:80px;height:80px;object-fit:contain}
+.evo-arrow{font-size:22px;color:var(--gold);animation:arrowPulse 1s infinite}
+@keyframes arrowPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+@keyframes evoFlash{
+  0%{filter:brightness(1)}
+  25%{filter:brightness(4) saturate(0)}
+  50%{filter:brightness(6) saturate(0)}
+  75%{filter:brightness(3) saturate(.4)}
+  100%{filter:brightness(1)}
+}
+.evo-flash{animation:evoFlash 1.4s ease-in-out}
+
+.sel-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:52vh;overflow-y:auto}
+
+/* ── Cave ──────────────────────────────────────────────────────────────────── */
+#cave-section{
+  margin:0 auto 40px;
+  max-width:900px;
+  padding:0 16px;
+}
+#cave-section h2{font-size:17px;font-weight:800;margin-bottom:12px;color:#e8d5a3}
+#cave-wrap{
+  position:relative;
+  width:100%;padding-bottom:56%;
+  background:radial-gradient(ellipse at 50% 0%,#2a1a0a 0%,#120a04 60%,#0a0604 100%);
+  border-radius:20px;
+  border:2px solid rgba(200,140,60,.2);
+  overflow:hidden;
+  box-shadow:inset 0 0 60px rgba(0,0,0,.7),0 0 30px rgba(0,0,0,.5);
+}
+/* stone texture lines */
+#cave-wrap::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(
+    170deg,
+    transparent 0px, transparent 18px,
+    rgba(255,255,255,.018) 18px, rgba(255,255,255,.018) 19px
+  );
+  pointer-events:none;
+}
+/* stalactites top */
+#cave-wrap::after{
+  content:'';position:absolute;top:-2px;left:0;right:0;height:28%;
+  background:
+    radial-gradient(ellipse 18px 40px at 8% 0%,#1a0f06 90%,transparent 100%),
+    radial-gradient(ellipse 14px 32px at 19% 0%,#1a0f06 90%,transparent 100%),
+    radial-gradient(ellipse 20px 50px at 31% 0%,#1a0f06 90%,transparent 100%),
+    radial-gradient(ellipse 12px 28px at 44% 0%,#1a0f06 90%,transparent 100%),
+    radial-gradient(ellipse 22px 44px at 57% 0%,#1a0f06 90%,transparent 100%),
+    radial-gradient(ellipse 15px 35px at 70% 0%,#1a0f06 90%,transparent 100%),
+    radial-gradient(ellipse 18px 42px at 83% 0%,#1a0f06 90%,transparent 100%),
+    radial-gradient(ellipse 14px 30px at 94% 0%,#1a0f06 90%,transparent 100%);
+  pointer-events:none;z-index:2;
+}
+.cave-inner{position:absolute;inset:0;z-index:1}
+.cave-empty{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  color:rgba(200,150,80,.45);font-size:13px;text-align:center;line-height:1.8;
+}
+
+/* Gems */
+.gem{
+  position:absolute;cursor:pointer;
+  transform:translate(-50%,-50%);
+  transition:filter .2s,transform .2s;
+}
+.gem:hover{transform:translate(-50%,-50%) scale(1.25);z-index:10}
+.gem:hover .gem-tip{opacity:1;transform:translate(-50%,-110%) scale(1)}
+.gem-body{
+  display:block;
+  clip-path:polygon(50% 0%,100% 38%,82% 100%,18% 100%,0% 38%);
+}
+/* sizes */
+.gem.sm .gem-body{width:20px;height:24px}
+.gem.md .gem-body{width:28px;height:34px}
+.gem.lg .gem-body{width:38px;height:46px}
+/* lang colors: zh=warm, en=cool; use filter:drop-shadow so glow renders outside clip-path */
+.gem.zh-red .gem-body{background:linear-gradient(135deg,#ff6b6b,#c0392b);filter:drop-shadow(0 0 6px rgba(255,100,100,.8))}
+.gem.zh-orange .gem-body{background:linear-gradient(135deg,#ffa94d,#e67e22);filter:drop-shadow(0 0 6px rgba(255,160,70,.8))}
+.gem.zh-gold .gem-body{background:linear-gradient(135deg,#ffd43b,#f39c12);filter:drop-shadow(0 0 7px rgba(255,210,50,.9))}
+.gem.en-blue .gem-body{background:linear-gradient(135deg,#74c0fc,#1971c2);filter:drop-shadow(0 0 6px rgba(100,170,255,.8))}
+.gem.en-purple .gem-body{background:linear-gradient(135deg,#b197fc,#7048e8);filter:drop-shadow(0 0 6px rgba(160,130,255,.8))}
+.gem.en-cyan .gem-body{background:linear-gradient(135deg,#66d9e8,#0c8599);filter:drop-shadow(0 0 6px rgba(100,220,240,.8))}
+/* perfect score sparkle — pulsing ring via ::before so filter chain is untouched */
+.gem.perfect::before{
+  content:'';position:absolute;
+  width:100%;height:100%;
+  top:0;left:0;
+  border-radius:50%;
+  border:2px solid rgba(255,220,50,.9);
+  animation:gemRing 1.8s ease-in-out infinite;
+  pointer-events:none;
+}
+@keyframes gemRing{
+  0%,100%{transform:scale(1);opacity:.9}
+  50%{transform:scale(1.5);opacity:0}
+}
+/* gem shine facet */
+.gem-body::after{
+  content:'';position:absolute;top:8%;left:18%;width:30%;height:30%;
+  background:rgba(255,255,255,.35);
+  clip-path:polygon(0 0,100% 0,60% 100%);
+  border-radius:1px;
+}
+.gem-body{position:relative}
+
+/* tooltip */
+.gem-tip{
+  position:absolute;left:50%;top:0;
+  transform:translate(-50%,-110%) scale(0.9);
+  background:rgba(10,6,2,.92);
+  border:1px solid rgba(200,140,60,.4);
+  border-radius:8px;padding:6px 10px;
+  font-size:11px;color:#e8d5a3;
+  white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .2s,transform .2s;
+  text-align:center;line-height:1.6;
+  z-index:20;
+}
+.gem-tip strong{display:block;font-size:12px;color:#ffd43b;margin-bottom:2px}
+</style>
+</head>
+<body>
+<div id="stars"></div>
+
+<header>
+  <div class="hdr-left">
+    <!-- Pokeball SVG -->
+    <svg width="42" height="42" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="47" fill="#ef4444" stroke="rgba(255,255,255,.15)" stroke-width="1.5"/>
+      <path d="M3 50 A47 47 0 0 0 97 50Z" fill="#fff"/>
+      <rect x="3" y="46" width="94" height="7" fill="#111"/>
+      <circle cx="50" cy="50" r="13" fill="#fff" stroke="#111" stroke-width="4"/>
+      <circle cx="50" cy="50" r="6" fill="#111"/>
+    </svg>
+    <div>
+      <h1>Kyle 的寶可夢圖鑑</h1>
+      <p>閱讀冒險 · 收集夥伴</p>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="hdr-count"><span id="cnt">2</span><span> / 50</span></div>
+    <p>已收集隻數</p>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <div class="sec-hdr">
+      <h2>🎒 背包</h2>
+      <button class="btn-blue" onclick="showAddBook()">+ 新增本書</button>
+    </div>
+    <div id="eggs-wrap"></div>
+    <div id="egg-legend" class="egg-legend"></div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr">
+      <h2>🌟 夥伴</h2>
+      <span id="pcnt" class="sec-badge">2 隻</span>
+    </div>
+    <div id="poke-grid"></div>
+  </div>
+</main>
+
+<section id="cave-section">
+  <h2>💎 Kyle 的寶藏山洞</h2>
+  <div id="cave-wrap">
+    <div class="cave-inner" id="cave-inner"></div>
+  </div>
+</section>
+
+<!-- Modal -->
+<div id="ov" class="overlay hid" onclick="ovClick(event)">
+  <div class="mbox" onclick="event.stopPropagation()">
+    <div id="mc"></div>
+  </div>
+</div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────────
+const PK = {
+  1:{name:'妙蛙種子',type:'grass',stage:1,evo:2},
+  2:{name:'妙蛙草',type:'grass',stage:2,evo:3},
+  3:{name:'妙蛙花',type:'grass',stage:3,evo:null},
+  4:{name:'小火龍',type:'fire',stage:1,evo:5},
+  5:{name:'火恐龍',type:'fire',stage:2,evo:6},
+  6:{name:'噴火龍',type:'fire',stage:3,evo:null},
+  7:{name:'傑尼龜',type:'water',stage:1,evo:8},
+  8:{name:'卡咪龜',type:'water',stage:2,evo:9},
+  9:{name:'水箭龜',type:'water',stage:3,evo:null},
+};
+const S1POOL=[1,4,7];
+const EGGTYPES=['green','orange','purple'];
+const TYPELABEL={grass:'草',fire:'火',water:'水'};
+const TYPECLASS={grass:'tgrass',fire:'tfire',water:'twater'};
+const TYPEGLOW={grass:'#22c55e',fire:'#f97316',water:'#3b82f6'};
+const EGGNM={green:'綠點蛋',orange:'橘點蛋',purple:'紫點蛋'};
+const EGGCOL={green:'#22c55e',orange:'#f97316',purple:'#a855f7'};
+const STAGECLS=['','s1','s2','s3'];
+const STAGENM=['','一階','二階','三階'];
+
+// 本機開發打 localhost:8001，正式（GitHub Pages）打 Fly 後端
+const API_BASE=(['localhost','127.0.0.1'].includes(location.hostname))
+  ? 'http://localhost:8001'
+  : 'https://hatchpoke-api.fly.dev';
+// 共用靜態 Bearer token：擋隨機掃描，非機密等級（靜態前端原始碼可見）
+const API_TOKEN='d5iX3pDxbkE4NkNcxBcnWcpEZJ2p7rhWa_GJIBSrTXc';
+
+// 得蛋規則：頁數上限（含）→ 蛋種，最後一項為 Infinity 作為 fallback
+const EGG_RULES={
+  zh:[
+    {maxPages:50,  egg:'green'},
+    {maxPages:100, egg:'orange'},
+    {maxPages:Infinity, egg:'purple'},
+  ],
+  en:[
+    {maxPages:20,  egg:'green'},
+    {maxPages:50,  egg:'orange'},
+    {maxPages:Infinity, egg:'purple'},
+  ],
+};
+
+// ── State ─────────────────────────────────────────────────────────────────────
+const STORAGE_KEY='hatchpoke_v1';
+
+function _defaultST(){return{eggs:[],partners:[],nextEgg:0};}
+
+function loadST(){
+  try{
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const d=JSON.parse(raw);
+      // 計算最大 UID 避免 id 衝突
+      const ids=[
+        ...d.eggs.map(e=>e.id||0),
+        ...d.partners.map(p=>p.uid||0),
+      ];
+      UID=ids.length?Math.max(...ids):0;
+      return d;
+    }
+  }catch(e){}
+  return _defaultST();
+}
+
+function saveST(){
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(ST));}catch(e){}
+}
+
+let UID=0;
+let ST=loadST();
+let QST=null;
+let modalCloseable=true;
+
+// ── Stars ─────────────────────────────────────────────────────────────────────
+(function(){
+  const c=document.getElementById('stars');
+  for(let i=0;i<130;i++){
+    const s=document.createElement('div');
+    s.className='star';
+    const sz=Math.random()*2+.5;
+    s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${sz}px;height:${sz}px;animation-delay:${Math.random()*4}s;animation-duration:${2+Math.random()*3}s`;
+    c.appendChild(s);
+  }
+})();
+
+// ── Egg SVG ───────────────────────────────────────────────────────────────────
+function eggSVG(type,big){
+  const col=EGGCOL[type];
+  const w=big?80:68,h=big?96:82;
+  const dp=[[38,42,7],[58,38,5],[68,56,6],[42,68,5],[62,72,6],[30,58,4]];
+  const dots=dp.map(([cx,cy,r])=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" opacity=".85"/>`).join('');
+  return `<svg viewBox="0 0 100 120" width="${w}" height="${h}" class="esvg">
+    <defs><radialGradient id="eg_${type}" cx="40%" cy="30%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e5e5e5"/>
+    </radialGradient></defs>
+    <ellipse cx="50" cy="62" rx="40" ry="50" fill="url(#eg_${type})" stroke="#ccc" stroke-width="1"/>
+    ${dots}
+    <ellipse cx="36" cy="38" rx="10" ry="6" fill="rgba(255,255,255,.55)" transform="rotate(-25,36,38)"/>
+  </svg>`;
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render(){
+  renderEggs();renderPartners();renderCave();
+  document.getElementById('cnt').textContent=ST.partners.length;
+  document.getElementById('pcnt').textContent=ST.partners.length+' 隻';
+}
+
+// ── Cave ──────────────────────────────────────────────────────────────────────
+const GEM_ZH_COLORS=['zh-red','zh-orange','zh-gold'];
+const GEM_EN_COLORS=['en-blue','en-purple','en-cyan'];
+
+// Fixed positions so gems don't jump on re-render (seeded by index)
+function seededPos(i,total){
+  // distribute across a grid-ish layout but with organic scatter
+  const cols=Math.ceil(Math.sqrt(total*1.6));
+  const col=i%cols, row=Math.floor(i/cols);
+  const jx=((i*37+col*13)%24)-12; // ±12% jitter
+  const jy=((i*53+row*17)%20)-10;
+  const x=12+col*(76/Math.max(cols-1,1))+jx;
+  const y=25+row*(50/Math.max(Math.ceil(total/cols)-1,1))+jy;
+  return {x:Math.min(Math.max(x,5),95), y:Math.min(Math.max(y,15),85)};
+}
+
+function gemColorClass(lang,i){
+  if(lang==='en') return GEM_EN_COLORS[i%GEM_EN_COLORS.length];
+  return GEM_ZH_COLORS[i%GEM_ZH_COLORS.length];
+}
+
+function gemSizeClass(pages){
+  if(!pages||pages<=50) return 'sm';
+  if(pages<=100) return 'md';
+  return 'lg';
+}
+
+function renderCave(){
+  const el=document.getElementById('cave-inner');
+  if(!el) return;
+  // Show gems for all partners (hatched Pokémon = completed books)
+  const gems=ST.partners;
+  if(!gems.length){
+    el.innerHTML='<div class="cave-empty">完成第一本書的測驗並孵化寶可夢<br>就能在這裡留下第一顆寶石 ✨</div>';
+    return;
+  }
+  el.innerHTML=gems.map((p,i)=>{
+    const pos=seededPos(i,gems.length);
+    const color=gemColorClass(p.lang||'zh',i);
+    const size=gemSizeClass(p.pages||0);
+    const pk=PK[p.pid];
+    const perfect=p.score>=5?'perfect':'';
+    const tipBook=(p.book||'').length>18?(p.book||'').slice(0,18)+'…':(p.book||'');
+    const tipDate=p.date||'';
+    const tipLang=p.lang==='en'?'English':'中文';
+    return `<div class="gem ${size} ${color} ${perfect}"
+      style="left:${pos.x}%;top:${pos.y}%">
+      <div class="gem-body"></div>
+      <div class="gem-tip">
+        <strong>${pk?pk.name:'???'}</strong>
+        📖 ${tipBook}<br>
+        🌐 ${tipLang} · ${p.pages||'?'}頁 · ⭐${p.score||0}/5<br>
+        📅 ${tipDate}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderEggs(){
+  const wrap=document.getElementById('eggs-wrap');
+  const leg=document.getElementById('egg-legend');
+  if(!ST.eggs.length){
+    wrap.innerHTML='<p class="egg-empty">背包是空的，完成閱讀測驗來獲得蛋！</p>';
+    leg.innerHTML='';return;
+  }
+  wrap.innerHTML=ST.eggs.map(e=>`
+    <div class="egg-unit" id="eu${e.id}" onclick="clickEgg(${e.id})">
+      ${eggSVG(e.type)}
+      <svg class="crack-ovl" viewBox="0 0 68 82">
+        <!-- 裂縫一：小裂痕 -->
+        <g class="c1" stroke="#888" stroke-width="1.8" stroke-linecap="round" fill="none">
+          <line x1="34" y1="28" x2="27" y2="20"/>
+          <line x1="34" y1="28" x2="41" y2="22"/>
+          <line x1="34" y1="28" x2="34" y2="17"/>
+        </g>
+        <!-- 裂縫二：大裂痕網 -->
+        <g class="c2" stroke="#777" stroke-width="2" stroke-linecap="round" fill="none">
+          <polyline points="34,28 27,20 20,14"/>
+          <polyline points="34,28 41,22 50,17"/>
+          <line x1="34" y1="28" x2="34" y2="13"/>
+          <line x1="34" y1="28" x2="18" y2="32"/>
+          <line x1="34" y1="28" x2="50" y2="38"/>
+          <line x1="34" y1="28" x2="29" y2="46"/>
+          <line x1="27" y1="20" x2="22" y2="28"/>
+          <line x1="41" y1="22" x2="46" y2="30"/>
+        </g>
+      </svg>
+      <span class="egg-tip">點擊孵化</span>
+    </div>`).join('');
+  const counts={green:0,orange:0,purple:0};
+  ST.eggs.forEach(e=>counts[e.type]++);
+  leg.innerHTML=Object.entries(counts).filter(([,n])=>n>0)
+    .map(([t,n])=>`<div class="leg-item"><div class="leg-dot" style="background:${EGGCOL[t]}"></div><span>${EGGNM[t]} × ${n}</span></div>`).join('');
+}
+
+function renderPartners(){
+  const g=document.getElementById('poke-grid');
+  if(!ST.partners.length){g.innerHTML='<p class="p-empty">還沒有夥伴，孵化蛋來獲得第一隻！</p>';return;}
+  g.innerHTML=ST.partners.map(p=>{
+    const pk=PK[p.pid];
+    return `<div class="pcard">
+      <div class="ctop">
+        <div><div class="cnum">#${p.pid}</div><div class="slab ${STAGECLS[pk.stage]}">${STAGENM[pk.stage]}</div></div>
+        <span class="cstar">★</span>
+      </div>
+      <div class="img-wrap">
+        <div class="glow" style="background:${TYPEGLOW[pk.type]}"></div>
+        <img class="pimg" data-pid="${p.pid}" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${p.pid}.png" alt="${pk.name}" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'+this.dataset.pid+'.png'"/>
+      </div>
+      <div class="pname">${pk.name}</div>
+      <div class="tbadges"><span class="tb ${TYPECLASS[pk.type]}">${TYPELABEL[pk.type]}</span></div>
+      <div class="cbook">📖 ${p.book}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function showM(html,closeable=true){
+  document.getElementById('mc').innerHTML=html;
+  document.getElementById('ov').classList.remove('hid');
+  modalCloseable=closeable;
+}
+function hideM(){document.getElementById('ov').classList.add('hid')}
+function ovClick(){if(modalCloseable)hideM()}
+
+// ── Add Book ──────────────────────────────────────────────────────────────────
+function showAddBook(){
+  showM(`
+    <button class="mclose" onclick="hideM()">✕</button>
+    <div class="mtitle">📚 新增本書</div>
+    <div class="fg"><label class="flabel">書名</label>
+      <input class="finput" id="bt" placeholder="例：小王子"/></div>
+    <div class="fg"><label class="flabel">頁數</label>
+      <input class="finput" id="bp" type="number" placeholder="例：100"/></div>
+    <div class="fg"><label class="flabel">語言</label>
+      <select class="fsel" id="bl">
+        <option value="zh">中文</option>
+        <option value="en">英文</option>
+      </select></div>
+    <button class="btn-blue btn-full" onclick="startQ()">開始測驗 →</button>
+  `);
+}
+
+async function startQ(){
+  const t=document.getElementById('bt').value.trim();
+  const lang=document.getElementById('bl').value;
+  const pagesRaw=document.getElementById('bp').value;
+  const pages=pagesRaw?parseInt(pagesRaw):null;
+  if(!t){document.getElementById('bt').focus();return;}
+
+  showM(`
+    <div class="center" style="padding:30px 0">
+      <div style="font-size:36px;margin-bottom:16px;animation:spin 2s linear infinite;display:inline-block">📖</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:8px">出題中…</div>
+      <div style="font-size:13px;color:var(--grey)">Claude 正在閱讀《${t}》<br><span style="font-size:11px;opacity:.6">約需 20–40 秒，請耐心等候</span></div>
+    </div>
+  `,false);
+
+  try{
+    const res=await fetch(API_BASE+'/api/generate-quiz',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+API_TOKEN},
+      body:JSON.stringify({title:t,language:lang,pages}),
+    });
+    if(!res.ok)throw new Error('伺服器錯誤 '+res.status);
+    const data=await res.json();
+    QST={book:t,lang,pages,qi:0,score:0,busy:false,questions:data.questions};
+    showQQ();
+  }catch(e){
+    showM(`
+      <button class="mclose" onclick="hideM()">✕</button>
+      <div class="center" style="padding:20px 0">
+        <div style="font-size:32px;margin-bottom:12px">⚠️</div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:8px">出題失敗</div>
+        <div style="font-size:13px;color:var(--grey);margin-bottom:16px">${e.message}</div>
+        <div style="font-size:12px;color:var(--grey)">出題伺服器忙線或喚醒中，稍等幾秒再試一次 🙏</div>
+      </div>
+    `);
+  }
+}
+
+function showQQ(){
+  const {qi,score}=QST;
+  const q=QST.questions[qi];QST.busy=false;
+  showM(`
+    <div class="qprog">第 ${qi+1} / 5 題 · 得分 ${score}/5</div>
+    <div class="qtext">${q.q}</div>
+    <div class="qopts">
+      ${q.opts.map((o,i)=>`<button class="qopt" id="qo${i}" onclick="pickA(${i})">
+        <span id="qi${i}"></span>${o}</button>`).join('')}
+    </div>
+    <div id="qh" class="qhint" style="display:none"></div>
+  `,false);
+}
+
+function pickA(i){
+  if(QST.busy)return;
+  const q=QST.questions[QST.qi];
+  if(i===q.ans){
+    document.getElementById('qo'+i).classList.add('ok','done');
+    document.getElementById('qi'+i).textContent='✓ ';
+    QST.busy=true;QST.score++;
+    setTimeout(()=>{
+      QST.qi++;
+      if(QST.qi>=QST.questions.length)showReward();else showQQ();
+    },720);
+  }else{
+    const btn=document.getElementById('qo'+i);
+    btn.classList.add('no');
+    document.getElementById('qi'+i).textContent='✗ ';
+    const h=document.getElementById('qh');
+    h.textContent='💡 '+q.hint;h.style.display='block';
+    setTimeout(()=>{
+      btn.classList.remove('no');
+      document.getElementById('qi'+i).textContent='';
+    },1300);
+  }
+}
+
+function eggTypeByPages(lang,pages){
+  if(!pages) return 'green';
+  const rules=EGG_RULES[lang]||EGG_RULES.zh;
+  return rules.find(r=>pages<=r.maxPages).egg;
+}
+
+function showReward(){
+  const et=eggTypeByPages(QST.lang, QST.pages);
+  const eln={green:'綠點蛋（一階孵化）',orange:'橘點蛋（進化用）',purple:'紫點蛋（三階進化）'};
+  showM(`
+    <div class="center">
+      <div class="big-emoji">🎉</div>
+      <div class="big-title">恭喜！獲得一顆蛋！</div>
+      <div class="reward-egg">${eggSVG(et,true)}</div>
+      <div style="margin-bottom:10px">
+        <span class="slab ${STAGECLS[et==='green'?1:et==='orange'?2:3]}" style="font-size:12px;padding:4px 12px">${eln[et]}</span>
+      </div>
+      <div class="sub-text">${EGGNM[et]}已加入背包</div>
+      <div class="gold-text">得分：${QST.score} / 5</div>
+      <button class="btn-blue btn-full" onclick="collectEgg('${et}','${QST.book.replace(/'/g,"\\'")}','${QST.lang}',${QST.pages||0},${QST.score})">繼續冒險 ✨</button>
+    </div>
+  `,false);
+}
+
+function collectEgg(type,book,lang,pages,score){
+  ST.eggs.push({id:++UID,type,book,lang:lang||'zh',pages:pages||0,score:score||0,date:new Date().toLocaleDateString('zh-TW')});
+  ST.nextEgg++;QST=null;
+  hideM();render();saveST();
+}
+
+// ── Egg Hatching ──────────────────────────────────────────────────────────────
+function clickEgg(eid){
+  const egg=ST.eggs.find(e=>e.id===eid);if(!egg)return;
+  if(egg.type==='green')hatchGreen(egg);
+  else if(egg.type==='orange')hatchEvo(egg,1);
+  else hatchEvo(egg,2);
+}
+
+function hatchGreen(egg){
+  const w=document.getElementById('eu'+egg.id);
+  w.classList.add('shaking');
+  // 裂縫一：第一次搖晃結束後
+  setTimeout(()=>{ const el=document.getElementById('eu'+egg.id); if(el)el.classList.add('crack1'); },660);
+  // 裂縫二：第二次搖晃結束後
+  setTimeout(()=>{ const el=document.getElementById('eu'+egg.id); if(el)el.classList.add('crack2'); },1320);
+  // 爆開
+  setTimeout(()=>{
+    w.classList.remove('shaking','crack1','crack2');
+    w.classList.add('exploding');
+    setTimeout(()=>{
+      const pid=S1POOL[Math.floor(Math.random()*S1POOL.length)];
+      ST.eggs=ST.eggs.filter(e=>e.id!==egg.id);
+      showHatchResult(pid,egg);
+    },520);
+  },1980);
+}
+
+function showHatchResult(pid,egg){
+  const pk=PK[pid];
+  const book=typeof egg==='string'?egg:(egg.book||'');
+  const lang=typeof egg==='object'?(egg.lang||'zh'):'zh';
+  const pages=typeof egg==='object'?(egg.pages||0):0;
+  const score=typeof egg==='object'?(egg.score||0):0;
+  const date=typeof egg==='object'?(egg.date||''):new Date().toLocaleDateString('zh-TW');
+  showM(`
+    <div class="center">
+      <div style="font-size:26px;margin-bottom:4px">✨</div>
+      <div class="mtitle">新夥伴出現！</div>
+      <img class="pop" data-pid="${pid}" style="width:120px;height:120px;object-fit:contain;margin:10px 0"
+        src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${pid}.png" alt="${pk.name}"
+        onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'+this.dataset.pid+'.png'"/>
+      <div class="pname" style="font-size:22px;margin-bottom:8px">${pk.name}</div>
+      <div class="tbadges" style="justify-content:center;margin-bottom:18px">
+        <span class="tb ${TYPECLASS[pk.type]}">${TYPELABEL[pk.type]}</span>
+        <span class="slab ${STAGECLS[pk.stage]}" style="font-size:10px;padding:2px 8px">${STAGENM[pk.stage]}</span>
+      </div>
+      <button class="btn-blue btn-full" onclick="addAndClose(${pid},'${book.replace(/'/g,"\\'")}','${lang}',${pages},${score},'${date}')">加入夥伴 ➜</button>
+    </div>
+  `,false);
+}
+
+function addAndClose(pid,book,lang,pages,score,date){
+  ST.partners.push({uid:++UID,pid,book,lang:lang||'zh',pages:pages||0,score:score||0,date:date||new Date().toLocaleDateString('zh-TW')});
+  hideM();render();saveST();
+}
+
+function hatchEvo(egg,reqStage){
+  const eligible=ST.partners.filter(p=>PK[p.pid].stage===reqStage&&PK[p.pid].evo);
+  if(!eligible.length){
+    showM(`
+      <button class="mclose" onclick="hideM()">✕</button>
+      <div class="mtitle" style="text-align:center">找不到適合的夥伴</div>
+      <p style="text-align:center;color:var(--grey);font-size:14px;margin-top:8px">
+        需要一隻${reqStage===1?'一階':'二階'}夥伴才能使用這顆蛋！
+      </p>`);
+    return;
+  }
+  const stageLbl=reqStage===1?'一階':'二階';
+  showM(`
+    <button class="mclose" onclick="hideM()">✕</button>
+    <div class="mtitle">選一隻${stageLbl}夥伴來進化</div>
+    <p style="text-align:center;font-size:13px;color:var(--grey);margin-bottom:16px">✨ 閃爍的夥伴可以進化</p>
+    <div class="sel-grid">
+      ${eligible.map(p=>{
+        const pk=PK[p.pid];const evo=PK[pk.evo];
+        return `<div class="pcard sel" onclick="doEvo(${p.uid},${egg.id})">
+          <div class="ctop"><div class="cnum">#${p.pid}</div><span class="cstar">★</span></div>
+          <div class="img-wrap">
+            <div class="glow" style="background:${TYPEGLOW[pk.type]}"></div>
+            <img class="pimg" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${p.pid}.png" alt="${pk.name}"/>
+          </div>
+          <div class="pname">${pk.name}</div>
+          <div style="font-size:11px;color:var(--grey);text-align:center;margin-top:2px">→ ${evo.name}</div>
+        </div>`;
+      }).join('')}
+    </div>
+  `);
+}
+
+function doEvo(puid,eid){
+  const p=ST.partners.find(x=>x.uid===puid);if(!p)return;
+  const from=PK[p.pid];const toId=from.evo;const to=PK[toId];
+  showM(`
+    <div class="center">
+      <div class="mtitle" style="margin-bottom:4px">進化中…！</div>
+      <div class="evo-row">
+        <img id="evo-from" class="evo-img evo-flash" data-pid="${p.pid}"
+          src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${p.pid}.png" alt="${from.name}"
+          onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'+this.dataset.pid+'.png'"/>
+        <span class="evo-arrow">→</span>
+        <img id="evo-to" class="evo-img" data-pid="${toId}" style="opacity:0"
+          src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${toId}.png" alt="${to.name}"
+          onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'+this.dataset.pid+'.png'"/>
+      </div>
+      <div id="evo-name" style="font-size:16px;font-weight:700;opacity:0;transition:opacity .5s">${to.name}</div>
+    </div>
+  `,false);
+
+  setTimeout(()=>{
+    const ti=document.getElementById('evo-to');
+    const tn=document.getElementById('evo-name');
+    if(ti){ti.style.opacity='1';ti.style.transition='opacity .5s';ti.classList.add('evo-flash')}
+    if(tn){tn.style.opacity='1'}
+    setTimeout(()=>{
+      p.pid=toId;
+      ST.eggs=ST.eggs.filter(e=>e.id!==eid);saveST();
+      showM(`
+        <div class="center">
+          <div class="big-emoji">🌟</div>
+          <div class="big-title">${from.name} 進化了！</div>
+          <img class="pop" data-pid="${toId}" style="width:120px;height:120px;object-fit:contain;margin:14px 0"
+            src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${toId}.png" alt="${to.name}"
+            onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'+this.dataset.pid+'.png'"/>
+          <div class="pname" style="font-size:22px;margin-bottom:8px">${to.name}</div>
+          <div class="tbadges" style="justify-content:center;margin-bottom:18px">
+            <span class="tb ${TYPECLASS[to.type]}">${TYPELABEL[to.type]}</span>
+            <span class="slab ${STAGECLS[to.stage]}">${STAGENM[to.stage]}</span>
+          </div>
+          <button class="btn-blue btn-full" onclick="hideM();render()">太棒了！ ✨</button>
+        </div>
+      `,false);
+    },1700);
+  },900);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>

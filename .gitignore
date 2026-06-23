@@ -1,0 +1,11 @@
+# === 密鑰：絕不進版控 ===
+.env
+
+# === Python ===
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# === 雜物 ===
+.DS_Store

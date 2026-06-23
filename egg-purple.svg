@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="68" height="82">
+  <defs>
+    <radialGradient id="bg" cx="38%" cy="28%" r="60%">
+      <stop offset="0%" stop-color="#f3e8ff"/>
+      <stop offset="55%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#7e22ce"/>
+    </radialGradient>
+    <radialGradient id="hl" cx="30%" cy="25%" r="40%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#3b0764" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <!-- body -->
+  <ellipse cx="50" cy="63" rx="38" ry="49" fill="url(#bg)" filter="url(#shadow)" stroke="#9333ea" stroke-width="1.2"/>
+  <!-- speckles -->
+  <circle cx="36" cy="44" r="6.5" fill="#581c87" opacity=".50"/>
+  <circle cx="57" cy="40" r="4.5" fill="#581c87" opacity=".42"/>
+  <circle cx="67" cy="58" r="5.5" fill="#581c87" opacity=".48"/>
+  <circle cx="41" cy="70" r="4.5" fill="#581c87" opacity=".42"/>
+  <circle cx="61" cy="74" r="5.5" fill="#581c87" opacity=".46"/>
+  <circle cx="28" cy="60" r="3.5" fill="#581c87" opacity=".38"/>
+  <!-- highlight -->
+  <ellipse cx="38" cy="40" rx="16" ry="10" fill="url(#hl)" transform="rotate(-20,38,40)"/>
+</svg>
