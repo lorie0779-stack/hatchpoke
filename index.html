@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kyle 的寶可夢圖鑑</title>
+<title>Kyle 的閱讀冒險寶可夢</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -64,12 +64,31 @@ main{
 }
 .btn-blue:hover{background:#2563eb;transform:translateY(-1px)}
 .btn-full{width:100%;padding:13px;border-radius:14px;font-size:15px;font-weight:700}
+.btn-ghost{background:rgba(255,255,255,.08);color:#cdd;border:1px solid rgba(255,255,255,.14);padding:8px 14px;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-ghost:hover{background:rgba(255,255,255,.16);transform:translateY(-1px)}
+.hdr-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* 玩法說明 */
+.rules-list{margin:0;padding-left:20px}
+.rules-list li{font-size:13.5px;line-height:1.7;margin-bottom:8px;color:#dde}
+.rules-list b{color:#fff}
+.rules-tip{font-size:12px;color:var(--grey);margin:14px 0;line-height:1.6}
+/* 推薦書單 */
+.rec-list{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;margin-bottom:12px}
+.rec-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;cursor:pointer;transition:all .15s;text-align:left;font:inherit;color:inherit}
+.rec-item:hover{background:rgba(59,130,246,.18);border-color:var(--blue);transform:translateY(-1px)}
+.rec-name{font-size:14px;font-weight:600;color:#fff}
+.rec-meta{font-size:11px;color:var(--grey);margin-top:2px}
+.rec-lang{font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap}
+.rec-lang.zh{background:rgba(249,115,22,.2);color:#fdba74}
+.rec-lang.en{background:rgba(59,130,246,.2);color:#93c5fd}
 
 /* ── Eggs ── */
 #eggs-wrap{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:14px;min-height:50px}
 .egg-unit{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
+.egg-stage{position:relative;display:flex;flex-direction:column;align-items:center;padding-bottom:16px}
 .egg-unit:hover .esvg{transform:scale(1.07)}
-.esvg{width:auto;height:96px;object-fit:contain;transition:transform .2s;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.esvg{width:auto;height:96px;object-fit:contain;position:relative;z-index:2;transition:transform .2s;filter:drop-shadow(0 5px 7px rgba(0,0,0,.55))}
+.nest-img{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:112px;z-index:1;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
 .egg-tip{font-size:10px;color:var(--grey)}
 .egg-empty{font-size:13px;color:var(--grey);padding:10px 0}
 .egg-legend{display:flex;gap:14px;flex-wrap:wrap}
@@ -96,7 +115,7 @@ main{
 
 /* crack overlay */
 .egg-unit{position:relative}
-.crack-ovl{position:absolute;top:6px;left:50%;transform:translateX(-50%);pointer-events:none;width:48px;height:58px}
+.crack-ovl{position:absolute;top:6px;left:50%;transform:translateX(-50%);pointer-events:none;width:48px;height:58px;z-index:3}
 .crack-ovl .c1,.crack-ovl .c2{opacity:0;transition:opacity .2s}
 .crack1 .c1{opacity:1}
 .crack2 .c2{opacity:1}
@@ -371,8 +390,8 @@ main{
       <circle cx="50" cy="50" r="6" fill="#111"/>
     </svg>
     <div>
-      <h1>Kyle 的寶可夢圖鑑</h1>
-      <p>閱讀冒險 · 收集夥伴</p>
+      <h1>Kyle 的閱讀冒險寶可夢</h1>
+      <p>讀好書 · 孵蛋 · 收集夥伴</p>
     </div>
   </div>
   <div class="hdr-right">
@@ -385,7 +404,10 @@ main{
   <div class="card">
     <div class="sec-hdr">
       <h2>🎒 背包</h2>
-      <button class="btn-blue" onclick="showAddBook()">+ 新增本書</button>
+      <div class="hdr-btns">
+        <button class="btn-ghost" onclick="showRules()">📖 玩法</button>
+        <button class="btn-blue" onclick="showAddBook()">+ 新增本書</button>
+      </div>
     </div>
     <div id="eggs-wrap"></div>
     <div id="egg-legend" class="egg-legend"></div>
@@ -599,6 +621,8 @@ function renderEggs(){
   }
   wrap.innerHTML=ST.eggs.map(e=>`
     <div class="egg-unit" id="eu${e.id}" onclick="clickEgg(${e.id})">
+      <div class="egg-stage">
+      <img class="nest-img" src="assets/nest.png" alt="">
       ${eggSVG(e.type)}
       <svg class="crack-ovl" viewBox="0 0 68 82">
         <!-- 裂縫一：小裂痕 -->
@@ -619,6 +643,7 @@ function renderEggs(){
           <line x1="41" y1="22" x2="46" y2="30"/>
         </g>
       </svg>
+      </div>
       <span class="egg-tip">點擊孵化</span>
     </div>`).join('');
   const counts={green:0,orange:0,purple:0};
@@ -657,21 +682,78 @@ function showM(html,closeable=true){
 function hideM(){document.getElementById('ov').classList.add('hid')}
 function ovClick(){if(modalCloseable)hideM()}
 
+// ── 推薦書單 ──────────────────────────────────────────────────────────────────
+// 想換書直接改這個陣列即可（書名要用大家查得到的正式書名，Claude 才搜得到內容）
+const RECBOOKS=[
+  {title:'好餓的毛毛蟲',                  lang:'zh', pages:34, note:'經典圖畫書 · 5–7 歲'},
+  {title:'猜猜我有多愛你',                lang:'zh', pages:32, note:'溫馨親子 · 4–7 歲'},
+  {title:'大衛，不可以',                  lang:'zh', pages:32, note:'調皮日常 · 4–7 歲'},
+  {title:'阿羅有枝彩色筆',                lang:'zh', pages:64, note:'想像力冒險 · 5–8 歲'},
+  {title:'愛心樹',                        lang:'zh', pages:64, note:'付出與成長 · 6–9 歲'},
+  {title:'小王子',                        lang:'zh', pages:96, note:'經典寓言 · 8 歲以上'},
+  {title:'The Very Hungry Caterpillar',  lang:'en', pages:34, note:'Eric Carle · age 3–6'},
+  {title:'Where the Wild Things Are',    lang:'en', pages:48, note:'Maurice Sendak · age 4–8'},
+  {title:'Green Eggs and Ham',           lang:'en', pages:62, note:'Dr. Seuss · age 4–8'},
+  {title:'Frog and Toad Are Friends',    lang:'en', pages:64, note:'Arnold Lobel · age 5–8'},
+];
+
+// ── 玩法說明 ──────────────────────────────────────────────────────────────────
+function showRules(){
+  showM(`
+    <button class="mclose" onclick="hideM()">✕</button>
+    <div class="mtitle">📖 怎麼玩</div>
+    <ol class="rules-list">
+      <li><b>讀完一本書</b>，按「+ 新增本書」填書名、頁數、語言（中文書／英文書都可以）。</li>
+      <li>Claude 會讀這本書，出 <b>5 道閱讀測驗題</b>——中文書出中文題、英文書出英文題。</li>
+      <li>答完 5 題就能 <b>獲得一顆蛋</b> 🥚。蛋的稀有度看頁數：<br>
+        　中文：≤50 頁 🟢綠蛋 ｜ ≤100 頁 🟠橘蛋 ｜ 100 頁以上 🟣紫蛋<br>
+        　英文：≤20 頁 🟢綠蛋 ｜ ≤50 頁 🟠橘蛋 ｜ 50 頁以上 🟣紫蛋</li>
+      <li>到背包 <b>點蛋孵化</b>，孵出寶可夢夥伴！越稀有的蛋孵出越進化的寶可夢。</li>
+      <li>夥伴會收進 <b>寶藏山洞</b> 💎，目標收集滿 50 隻！</li>
+    </ol>
+    <p class="rules-tip">💡 讀越多、讀越厚的書，就能收集越稀有、越進化的寶可夢喔！</p>
+    <button class="btn-blue btn-full" onclick="showAddBook()">開始閱讀冒險 →</button>
+  `);
+}
+
+// ── 推薦書單彈窗 ──────────────────────────────────────────────────────────────
+function showRecBooks(){
+  showM(`
+    <button class="mclose" onclick="hideM()">✕</button>
+    <div class="mtitle">📚 推薦書單</div>
+    <div class="rec-list">
+      ${RECBOOKS.map((b,i)=>`
+        <button class="rec-item" onclick="pickRecBook(${i})">
+          <div>
+            <div class="rec-name">${b.title}</div>
+            <div class="rec-meta">${b.note} · ${b.pages} 頁</div>
+          </div>
+          <span class="rec-lang ${b.lang}">${b.lang==='en'?'EN':'中'}</span>
+        </button>`).join('')}
+    </div>
+    <p class="rules-tip" style="margin:0">點一本書會自動帶入，之後還能改書名或頁數。</p>
+  `);
+}
+function pickRecBook(i){ showAddBook(RECBOOKS[i]); }
+
 // ── Add Book ──────────────────────────────────────────────────────────────────
-function showAddBook(){
+function showAddBook(pre){
+  pre=pre||{};
+  const esc=s=>String(s).replace(/"/g,'&quot;');
   showM(`
     <button class="mclose" onclick="hideM()">✕</button>
     <div class="mtitle">📚 新增本書</div>
     <div class="fg"><label class="flabel">書名</label>
-      <input class="finput" id="bt" placeholder="例：小王子"/></div>
+      <input class="finput" id="bt" placeholder="例：小王子" value="${pre.title?esc(pre.title):''}"/></div>
     <div class="fg"><label class="flabel">頁數</label>
-      <input class="finput" id="bp" type="number" placeholder="例：100"/></div>
+      <input class="finput" id="bp" type="number" placeholder="例：100" value="${pre.pages||''}"/></div>
     <div class="fg"><label class="flabel">語言</label>
       <select class="fsel" id="bl">
-        <option value="zh">中文</option>
-        <option value="en">英文</option>
+        <option value="zh"${pre.lang==='en'?'':' selected'}>中文</option>
+        <option value="en"${pre.lang==='en'?' selected':''}>英文</option>
       </select></div>
     <button class="btn-blue btn-full" onclick="startQ()">開始測驗 →</button>
+    <button class="btn-ghost btn-full" style="margin-top:8px" onclick="showRecBooks()">📚 看推薦書單</button>
   `);
 }
 

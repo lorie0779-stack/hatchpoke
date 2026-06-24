@@ -13,3 +13,5 @@ __pycache__/
 # 原始大圖（僅本機保留，repo 用優化後版本）
 assets/eggs-raw.png
 assets/cave-bg.png
+assets/_orig/
+.gstack/
