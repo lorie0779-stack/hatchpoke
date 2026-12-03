@@ -1,53 +1,208 @@
-from fastapi import FastAPI, HTTPException, Security
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, field_validator
 import anthropic
 import json
 import os
 import random
+from typing import Literal
+
 from dotenv import load_dotenv
+
+from auth import (
+    COOKIE_NAME,
+    LOCAL_ORIGIN_REGEX,
+    NOT_CONFIGURED_DETAIL,
+    ORIGIN_FORBIDDEN_DETAIL,
+    PAGES_ORIGIN,
+    QUIZ_RATE_LIMIT_DETAIL,
+    QUIZ_UNAUTHORIZED_DETAIL,
+    UNLOCK_RATE_LIMIT_DETAIL,
+    UNLOCK_UNAUTHORIZED_DETAIL,
+    client_ip,
+    is_allowed_origin,
+    issue_session_token,
+    load_settings,
+    passcode_matches,
+    quiz_limiter,
+    session_is_valid,
+    unlock_limiter,
+    warn_once,
+)
 
 load_dotenv()
 
 app = FastAPI()
 
+# 公開頁在 github.io、API 在 fly.dev，是跨站。allow_credentials 不能搭配 "*"。
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[PAGES_ORIGIN],
+    allow_origin_regex=LOCAL_ORIGIN_REGEX,
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=600,
 )
 
-# Bearer token 驗證：擋隨機機器人直打 Claude API（耗錢）。本機未設 API_TOKEN 則不擋。
-API_TOKEN = os.getenv("API_TOKEN", "").strip()
-_bearer = HTTPBearer(auto_error=False)
+_anthropic: anthropic.AsyncAnthropic | None = None
+_anthropic_key: str | None = None
 
 
-def require_token(creds: HTTPAuthorizationCredentials = Security(_bearer)) -> None:
-    if not API_TOKEN:
+def get_client() -> anthropic.AsyncAnthropic:
+    global _anthropic, _anthropic_key
+    key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    if not key:
+        warn_once("ANTHROPIC_API_KEY", "hatchpoke fail-closed: ANTHROPIC_API_KEY is unset")
+        raise HTTPException(status_code=503, detail=NOT_CONFIGURED_DETAIL)
+    if _anthropic is None or _anthropic_key != key:
+        _anthropic = anthropic.AsyncAnthropic(api_key=key)
+        _anthropic_key = key
+    return _anthropic
+
+
+def _require_origin(request: Request) -> None:
+    # 瀏覽器跨站 POST 會帶 Origin，偽造不了。擋掉沒有預檢的 cookie CSRF。
+    if not is_allowed_origin(request.headers.get("origin")):
+        raise HTTPException(status_code=403, detail=ORIGIN_FORBIDDEN_DETAIL)
+
+
+def _require_configured():
+    settings = load_settings()
+    problem = settings.configuration_problem()
+    if problem:
+        warn_once(problem, f"hatchpoke auth fail-closed: {problem}")
+        raise HTTPException(status_code=503, detail=NOT_CONFIGURED_DETAIL)
+    return settings
+
+
+def _request_ip(request: Request) -> str:
+    host = request.client.host if request.client else None
+    return client_ip(request.headers, host)
+
+
+def _consume_or_429(limiter, checks: list[tuple[str, int, float]], detail: str) -> None:
+    if limiter.allow(checks):
         return
-    if creds is None or creds.scheme.lower() != "bearer" or creds.credentials != API_TOKEN:
-        raise HTTPException(status_code=401, detail="Unauthorized")
+    raise HTTPException(
+        status_code=429,
+        detail=detail,
+        headers={"Retry-After": str(limiter.retry_after(checks))},
+    )
 
 
-client = anthropic.AsyncAnthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+def _attach_session_cookie(response: JSONResponse, token: str, max_age: int) -> None:
+    # SameSite=None; Secure 才能在 github.io → fly.dev 的跨站 fetch 帶上。
+    # Partitioned（CHIPS）讓 Chrome 在第三方 cookie 關閉時仍把這顆 cookie
+    # 收在 lorie0779-stack.github.io 這個頂層網站底下。
+    # Python 3.12 的 http.cookies 還沒有 Partitioned（3.14 才有），所以後補。
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=token,
+        max_age=max_age,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        path="/",
+    )
+    name = COOKIE_NAME.encode("ascii")
+    for index, (key, value) in enumerate(response.raw_headers):
+        if key == b"set-cookie" and value.startswith(name + b"=") and b"Partitioned" not in value:
+            response.raw_headers[index] = (key, value + b"; Partitioned")
 
 
 class QuizRequest(BaseModel):
-    title: str
-    language: str = "zh"
-    pages: int | None = None
+    title: str = Field(min_length=1, max_length=200)
+    language: Literal["zh", "en"] = "zh"
+    pages: int | None = Field(default=None, ge=1, le=5000)
+
+    @field_validator("title")
+    @classmethod
+    def _strip_title(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("書名是空的")
+        return stripped
 
 
-# 健康檢查：給 Fly health check 用，公開不需 token
+class UnlockRequest(BaseModel):
+    passcode: str = Field(min_length=1, max_length=128)
+
+
+# 健康檢查：給 Fly health check 用。不需解鎖，否則密鑰沒設時機器會被判死。
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "auth_configured": load_settings().configured}
+
+
+@app.get("/api/session")
+def session_status(request: Request):
+    _require_origin(request)
+    settings = load_settings()
+    if not settings.configured:
+        problem = settings.configuration_problem()
+        if problem:
+            warn_once(problem, f"hatchpoke auth fail-closed: {problem}")
+        return {"unlocked": False, "configured": False}
+    unlocked = session_is_valid(
+        request.headers.get("authorization"),
+        request.cookies.get(COOKIE_NAME),
+        settings,
+    )
+    return {"unlocked": unlocked, "configured": True}
+
+
+@app.post("/api/unlock")
+def unlock(req: UnlockRequest, request: Request):
+    _require_origin(request)
+    settings = load_settings()
+    ip = _request_ip(request)
+    checks = [(f"unlock:{ip}", settings.unlock_limit, float(settings.unlock_window))]
+    _consume_or_429(unlock_limiter, checks, UNLOCK_RATE_LIMIT_DETAIL)
+    # 沒設密鑰時也走 503，不能因為「密碼剛好是空的」而放行。
+    configured = _require_configured()
+    submitted = req.passcode.strip()
+    if not submitted or not passcode_matches(submitted, configured.family_passcode):
+        raise HTTPException(status_code=401, detail=UNLOCK_UNAUTHORIZED_DETAIL)
+    # 猜對就清掉這個 IP 的失敗計數，避免家長打對了還被自己剛剛的錯字鎖住。
+    unlock_limiter.clear_key(f"unlock:{ip}")
+    token = issue_session_token(
+        configured.session_secret,
+        configured.family_passcode,
+        configured.session_ttl,
+    )
+    response = JSONResponse(
+        {"ok": True, "token": token, "expires_in": configured.session_ttl}
+    )
+    _attach_session_cookie(response, token, configured.session_ttl)
+    return response
 
 
 @app.post("/api/generate-quiz")
-async def generate_quiz(req: QuizRequest, _: None = Security(require_token)):
+async def generate_quiz(req: QuizRequest, request: Request):
+    _require_origin(request)
+    settings = _require_configured()
+    if not session_is_valid(
+        request.headers.get("authorization"),
+        request.cookies.get(COOKIE_NAME),
+        settings,
+    ):
+        raise HTTPException(status_code=401, detail=QUIZ_UNAUTHORIZED_DETAIL)
+    if not os.getenv("ANTHROPIC_API_KEY", "").strip():
+        warn_once("ANTHROPIC_API_KEY", "hatchpoke fail-closed: ANTHROPIC_API_KEY is unset")
+        raise HTTPException(status_code=503, detail=NOT_CONFIGURED_DETAIL)
+    ip = _request_ip(request)
+    # 先過身份再計次：沒解鎖的掃描不能把家人的額度打光，也不能打到 Anthropic。
+    _consume_or_429(
+        quiz_limiter,
+        [
+            (f"quiz:{ip}", settings.quiz_limit, float(settings.quiz_window)),
+            ("quiz:global", settings.quiz_global_limit, float(settings.quiz_global_window)),
+        ],
+        QUIZ_RATE_LIMIT_DETAIL,
+    )
+
     json_spec = """{
   "questions": [
     { "q": "...", "opts": ["A", "B", "C", "D"], "ans": 0, "hint": "..." }
@@ -113,6 +268,7 @@ ans 為正確答案的 index（0–3）。"""
     messages = [{"role": "user", "content": prompt}]
 
     try:
+        client = get_client()
         # server-side 工具迴圈：pause_turn 代表搜尋回合用盡，需再送一次續跑
         message = None
         for _ in range(4):
@@ -166,7 +322,11 @@ ans 為正確答案的 index（0–3）。"""
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        detail = str(e)
+        key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+        if key and key in detail:
+            detail = "上游出題服務錯誤"
+        raise HTTPException(status_code=500, detail=detail)
 
 
 if __name__ == "__main__":

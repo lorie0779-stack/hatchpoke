@@ -1,5 +1,8 @@
 # Fly.io 部署設定 — hatchpoke 後端（FastAPI + Claude 出題）
 # 用法：在此目錄執行 `fly deploy`（需先設 secrets，見 DEPLOY.md）
+# 必要 secrets：ANTHROPIC_API_KEY、FAMILY_PASSCODE、SESSION_SECRET
+# 舊的 API_TOKEN 已停用。就算 Fly 上還留著，新程式也不會接受它。
+# 仍請 `fly secrets unset API_TOKEN`，不要把已公開的值繼續放在平台上。
 app = "hatchpoke-api"
 primary_region = "nrt"   # 東京，貼近台灣
 

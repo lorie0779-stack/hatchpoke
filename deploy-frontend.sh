@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# hatchpoke 前端一鍵部署到 GitHub Pages（推 index.html + egg SVG 到 gh-pages 分支）
+# hatchpoke 前端一鍵部署到 GitHub Pages（推 index.html + 圖片到 gh-pages 分支）
 # 只推前端靜態檔，不含 server.py / .env / 密鑰。
+# 這個腳本會 force-push「gh-pages」這條靜態分支（既有部署方式），不會改 main。
+# 請只在 main 已合併、index.html 確認沒有 API_TOKEN 之後，由倉庫擁有者本機執行。
+# 合併 main 不會自動更新 GitHub Pages。說明見 DEPLOY.md。
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 

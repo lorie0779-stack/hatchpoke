@@ -63,6 +63,7 @@ main{
   transition:all .2s;
 }
 .btn-blue:hover{background:#2563eb;transform:translateY(-1px)}
+.btn-blue:disabled{opacity:.55;cursor:default;transform:none}
 .btn-full{width:100%;padding:13px;border-radius:14px;font-size:15px;font-weight:700}
 .btn-ghost{background:rgba(255,255,255,.08);color:#cdd;border:1px solid rgba(255,255,255,.14);padding:8px 14px;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
 .btn-ghost:hover{background:rgba(255,255,255,.16);transform:translateY(-1px)}
@@ -72,6 +73,8 @@ main{
 .rules-list li{font-size:13.5px;line-height:1.7;margin-bottom:8px;color:#dde}
 .rules-list b{color:#fff}
 .rules-tip{font-size:12px;color:var(--grey);margin:14px 0;line-height:1.6}
+.unlock-note{font-size:13px;color:#dde;line-height:1.65;text-align:center;margin:-6px 0 14px}
+.unlock-err{font-size:12.5px;color:#fca5a5;text-align:center;min-height:1.2em;margin:-4px 0 10px}
 /* 推薦書單 */
 .rec-list{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;margin-bottom:12px}
 .rec-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;cursor:pointer;transition:all .15s;text-align:left;font:inherit;color:inherit}
@@ -460,12 +463,37 @@ const EGGCOL={green:'#22c55e',orange:'#f97316',purple:'#a855f7'};
 const STAGECLS=['','s1','s2','s3'];
 const STAGENM=['','一階','二階','三階'];
 
-// 本機開發打 localhost:8001，正式（GitHub Pages）打 Fly 後端
+// 本機開發打 localhost:8001，正式（GitHub Pages）打 Fly 後端。
+// 頁面是公開的，不能把密鑰寫在這裡。家長密碼只送到後端比對。
 const API_BASE=(['localhost','127.0.0.1'].includes(location.hostname))
   ? 'http://localhost:8001'
   : 'https://hatchpoke-api.fly.dev';
-// 共用靜態 Bearer token：擋隨機掃描，非機密等級（靜態前端原始碼可見）
-const API_TOKEN='d5iX3pDxbkE4NkNcxBcnWcpEZJ2p7rhWa_GJIBSrTXc';
+// 同一個分頁連續出題不用重打密碼。跨站時 HttpOnly cookie 可能被瀏覽器丟掉，
+// 所以後端同時發一枚短效簽章，放在 sessionStorage 當備援。
+const SESSION_KEY='hatchpoke_session';
+let pendingQuiz=null;
+let quizBusy=false;
+
+function escHtml(s){
+  return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function apiHeaders(hasBody){
+  const headers={};
+  if(hasBody) headers['Content-Type']='application/json';
+  const token=sessionStorage.getItem(SESSION_KEY);
+  if(token) headers['Authorization']='Bearer '+token;
+  return headers;
+}
+function apiFetch(path, options){
+  const opts=options||{};
+  const hasBody=opts.body!=null;
+  return fetch(API_BASE+path,{
+    method:opts.method||'GET',
+    credentials:'include',
+    headers:apiHeaders(hasBody),
+    body:hasBody?opts.body:undefined,
+  });
+}
 
 // 得蛋規則：頁數上限（含）→ 蛋種，最後一項為 Infinity 作為 fallback
 const EGG_RULES={
@@ -757,29 +785,126 @@ function showAddBook(pre){
   `);
 }
 
-async function startQ(){
-  const t=document.getElementById('bt').value.trim();
-  const lang=document.getElementById('bl').value;
-  const pagesRaw=document.getElementById('bp').value;
-  const pages=pagesRaw?parseInt(pagesRaw):null;
-  if(!t){document.getElementById('bt').focus();return;}
-
+function showWaiting(title, subHtml){
   showM(`
     <div class="center" style="padding:30px 0">
       <div style="font-size:36px;margin-bottom:16px;animation:spin 2s linear infinite;display:inline-block">📖</div>
-      <div style="font-size:16px;font-weight:700;margin-bottom:8px">出題中…</div>
-      <div style="font-size:13px;color:var(--grey)">Claude 正在閱讀《${t}》<br><span style="font-size:11px;opacity:.6">約需 20–40 秒，請耐心等候</span></div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:8px">${escHtml(title)}</div>
+      <div style="font-size:13px;color:var(--grey)">${subHtml}</div>
     </div>
   `,false);
+}
 
+function showUnlock(message){
+  const err=message?escHtml(message):'';
+  showM(`
+    <button class="mclose" onclick="hideM()">✕</button>
+    <div class="mtitle">🔒 請家長解鎖</div>
+    <p class="unlock-note">出題會用到一點 AI。<br>請爸爸或媽媽輸入家庭密碼。<br>解鎖之後，這次開啟的頁面再玩都不用重打。</p>
+    <div class="fg">
+      <label class="flabel" for="family-pass">家庭密碼</label>
+      <input class="finput" id="family-pass" type="password" autocomplete="current-password" maxlength="128" placeholder="家長才知道的密碼" onkeydown="if(event.key==='Enter')submitUnlock()"/>
+    </div>
+    <div id="unlock-err" class="unlock-err">${err}</div>
+    <button class="btn-blue btn-full" id="unlock-btn" onclick="submitUnlock()">解鎖並開始測驗</button>
+    <button class="btn-ghost btn-full" style="margin-top:8px" onclick="backToBook()">返回改書名</button>
+  `);
+  setTimeout(()=>{const el=document.getElementById('family-pass');if(el)el.focus();},0);
+}
+
+function backToBook(){
+  if(!pendingQuiz){hideM();return;}
+  showAddBook({title:pendingQuiz.t,lang:pendingQuiz.lang,pages:pendingQuiz.pages||''});
+}
+
+async function submitUnlock(){
+  const input=document.getElementById('family-pass');
+  const err=document.getElementById('unlock-err');
+  const btn=document.getElementById('unlock-btn');
+  if(!input||!err||!btn||btn.disabled) return;
+  const passcode=input.value.trim();
+  if(!passcode){err.textContent='請輸入家庭密碼';input.focus();return;}
+  btn.disabled=true;
+  err.textContent='';
   try{
-    const res=await fetch(API_BASE+'/api/generate-quiz',{
+    const res=await apiFetch('/api/unlock',{
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+API_TOKEN},
+      body:JSON.stringify({passcode}),
+    });
+    let data={};
+    try{data=await res.json();}catch(e){}
+    if(res.status===401){err.textContent='密碼不對，請再試一次';btn.disabled=false;input.focus();return;}
+    if(res.status===429){err.textContent=typeof data.detail==='string'?data.detail:'試太多次了，請稍後再試';btn.disabled=false;return;}
+    if(res.status===503){err.textContent='伺服器還沒設定家庭密碼，請家長檢查 Fly secrets';btn.disabled=false;return;}
+    const tokenOk=typeof data.token==='string' && data.token.includes('.') && data.token.length<=512;
+    if(!res.ok||!tokenOk){err.textContent='解鎖失敗，請稍後再試';btn.disabled=false;return;}
+    sessionStorage.setItem(SESSION_KEY, data.token);
+    if(pendingQuiz) await runQuiz(pendingQuiz);
+    else hideM();
+  }catch(e){
+    err.textContent='連不到出題伺服器（可能正在喚醒），幾秒後再試';
+    btn.disabled=false;
+  }
+}
+
+async function startQ(){
+  if(quizBusy) return;
+  const t=document.getElementById('bt').value.trim();
+  const lang=document.getElementById('bl').value;
+  const pagesRaw=document.getElementById('bp').value;
+  const pages=pagesRaw?parseInt(pagesRaw,10):null;
+  if(!t){document.getElementById('bt').focus();return;}
+  if(pagesRaw && (!Number.isFinite(pages) || pages<1)){
+    document.getElementById('bp').focus();
+    return;
+  }
+  pendingQuiz={t,lang,pages:Number.isFinite(pages)?pages:null};
+  // 這個分頁已經解鎖過：直接出題，Kyle 不用每本都叫家長。
+  if(sessionStorage.getItem(SESSION_KEY)){
+    await runQuiz(pendingQuiz);
+    return;
+  }
+  showWaiting('連線中…','正在確認有沒有解鎖');
+  try{
+    const res=await apiFetch('/api/session');
+    if(res.ok){
+      const state=await res.json();
+      if(state.unlocked){await runQuiz(pendingQuiz);return;}
+      showUnlock(state.configured===false?'伺服器還沒設定家庭密碼，請家長檢查 Fly secrets。':'');
+      return;
+    }
+  }catch(e){
+    showUnlock('連不到出題伺服器（可能正在喚醒），幾秒後再試');
+    return;
+  }
+  showUnlock('');
+}
+
+async function runQuiz(quiz){
+  if(quizBusy) return;
+  quizBusy=true;
+  const t=quiz.t, lang=quiz.lang, pages=quiz.pages;
+  showWaiting('出題中…',`Claude 正在閱讀《${escHtml(t)}》<br><span style="font-size:11px;opacity:.6">約需 20–40 秒，請耐心等候</span>`);
+  try{
+    const res=await apiFetch('/api/generate-quiz',{
+      method:'POST',
       body:JSON.stringify({title:t,language:lang,pages}),
     });
-    if(!res.ok)throw new Error('伺服器錯誤 '+res.status);
+    if(res.status===401){
+      sessionStorage.removeItem(SESSION_KEY);
+      showUnlock('請家長再解鎖一次');
+      return;
+    }
+    if(!res.ok){
+      let detail='伺服器錯誤 '+res.status;
+      try{
+        const data=await res.json();
+        if(typeof data.detail==='string' && data.detail) detail=data.detail;
+      }catch(e){}
+      throw new Error(detail);
+    }
     const data=await res.json();
+    if(!data.questions||!data.questions.length) throw new Error('題目是空的');
     QST={book:t,lang,pages,qi:0,score:0,busy:false,questions:data.questions};
     showQQ();
   }catch(e){
@@ -788,10 +913,12 @@ async function startQ(){
       <div class="center" style="padding:20px 0">
         <div style="font-size:32px;margin-bottom:12px">⚠️</div>
         <div style="font-size:15px;font-weight:700;margin-bottom:8px">出題失敗</div>
-        <div style="font-size:13px;color:var(--grey);margin-bottom:16px">${e.message}</div>
+        <div style="font-size:13px;color:var(--grey);margin-bottom:16px">${escHtml(e.message)}</div>
         <div style="font-size:12px;color:var(--grey)">出題伺服器忙線或喚醒中，稍等幾秒再試一次 🙏</div>
       </div>
     `);
+  }finally{
+    quizBusy=false;
   }
 }
 
